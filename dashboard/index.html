@@ -157,6 +157,64 @@
       transform: translateY(-1px);
     }
 
+    .api-selector {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 1.5rem;
+      padding: 0.75rem 1rem;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+    .api-selector select {
+      min-width: 220px;
+      flex: 1;
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 0.5rem 0.7rem;
+      font: inherit;
+      outline: none;
+    }
+    .api-selector .btn { padding: 0.45rem 0.75rem; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(8px);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(520px, 100%);
+      background: #111827;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+    }
+    .modal-header { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .modal-header h2 { font-size: 1.15rem; }
+    .modal-header p { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.35rem; }
+    .icon-btn { background: transparent; border: 0; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; }
+    .form-field { display: grid; gap: 0.4rem; margin-bottom: 1rem; }
+    .form-field label { font-size: 0.8rem; font-weight: 700; color: #cbd5e1; }
+    .form-field input { width: 100%; padding: 0.7rem 0.8rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 9px; background: #0f172a; color: #fff; font: inherit; outline: none; }
+    .form-field input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    .form-hint { color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
+    .config-note { background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 9px; color: #bfdbfe; padding: 0.75rem; font-size: 0.75rem; line-height: 1.5; margin-bottom: 1rem; }
+    .env-example { margin-top: 0.55rem; padding: 0.65rem; overflow-x: auto; background: #0b1220; border-radius: 7px; color: #c4b5fd; font: 0.72rem/1.55 'JetBrains Mono', monospace; white-space: pre; }
+    .form-error { display: none; color: #fca5a5; font-size: 0.8rem; margin-bottom: 1rem; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 0.65rem; }
+
     /* Metric Cards Grid */
     .metrics-grid {
       display: grid;
@@ -529,11 +587,20 @@
         <button class="btn btn-primary" onclick="fetchScanResults()">
           🔄 Scan Ulang
         </button>
+        <button class="btn" onclick="openApiModal()">
+          ⚙️ Konfigurasi API
+        </button>
         <button class="btn" onclick="exportJSON()">
           📥 Export JSON
         </button>
       </div>
     </header>
+
+    <div class="api-selector" aria-label="API aktif">
+      <span>🔌 API aktif:</span>
+      <select id="api-select" onchange="changeApi(this.value)"></select>
+      <button class="btn" onclick="openApiModal()">Lihat konfigurasi</button>
+    </div>
 
     <!-- Top Key Metrics Cards -->
     <div class="metrics-grid">
@@ -642,13 +709,152 @@
     </footer>
   </div>
 
+  <div id="api-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="api-modal-title" onclick="closeApiModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h2 id="api-modal-title">Contoh konfigurasi API</h2>
+          <p>Masukkan nilai ini ke file <code>.env</code> pada backend proyek.</p>
+        </div>
+        <button class="icon-btn" type="button" aria-label="Tutup" onclick="closeApiModal()">×</button>
+      </div>
+      <div class="form-field">
+        <label for="env-url">SUPABASE_URL</label>
+        <input id="env-url" value="https://xxxxx.supabase.co" readonly />
+      </div>
+      <div class="form-field">
+        <label for="env-key">SUPABASE_KEY</label>
+        <input id="env-key" value="eyJhbGci...." readonly />
+      </div>
+      <div class="form-field">
+        <label for="env-table">JAGAAWAN_SUPABASE_TABLE</label>
+        <input id="env-table" value="scans" readonly />
+      </div>
+      <div class="config-note">
+        Contoh di atas hanya template. Isi nilai sebenarnya di backend, lalu hubungkan dashboard ke endpoint scan dan hasil scan yang sudah dideploy.
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="button" onclick="closeApiModal()">Tutup</button>
+      </div>
+      <!-- Form endpoint tetap dipertahankan untuk konfigurasi koneksi dashboard melalui kode/query API. -->
+      <form id="api-form" onsubmit="saveApi(event)" hidden>
+        <div class="form-field">
+          <label for="api-name">Nama API</label>
+          <input id="api-name" required maxlength="40" placeholder="Contoh: API Produksi" />
+        </div>
+        <div class="form-field">
+          <label for="api-url">URL endpoint hasil scan</label>
+          <input id="api-url" type="url" required placeholder="https://contoh-domain/results" />
+          <span class="form-hint">Endpoint harus mengembalikan JSON dengan skor 0–100 dan array temuan.</span>
+        </div>
+        <div class="form-field">
+          <label for="api-scan-url">URL endpoint jalankan scan (opsional)</label>
+          <input id="api-scan-url" type="url" placeholder="https://contoh-domain/scan" />
+          <span class="form-hint">Jika diisi, tombol Scan Ulang akan menjalankan scan terlebih dahulu.</span>
+        </div>
+        <div class="config-note">
+          <strong>Contoh konfigurasi backend (.env):</strong>
+          <pre class="env-example">SUPABASE_URL=https://xxxxx.supabase.co
+SUPABASE_KEY=eyJhbGci....
+JAGAAWAN_SUPABASE_TABLE=scans</pre>
+          Jangan masukkan service role key ke GUI/frontend.
+        </div>
+        <div id="api-form-error" class="form-error" role="alert"></div>
+        <div class="modal-actions">
+          <button class="btn" type="button" onclick="closeApiModal()">Batal</button>
+          <button class="btn btn-primary" type="submit">Simpan &amp; Hubungkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
     const params = new URLSearchParams(window.location.search);
-    const API_URL = params.get("api") || "data-contoh.json";
+    const STORAGE_KEY = "jagaawan.dashboard.apis";
+    const DEFAULT_API = { id: "contoh", name: "Data contoh lokal", url: "data-contoh.json", scanUrl: "" };
+    let apiConnections = loadApiConnections();
+    let activeApiId = params.get("api") ? "query-api" : (apiConnections[0] || DEFAULT_API).id;
 
     let rawData = null;
     let currentFilter = "ALL";
     let searchQuery = "";
+
+    function loadApiConnections() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(saved) ? saved.filter(api => api && api.id && api.name && api.url) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function getApiConnections() {
+      const connections = [DEFAULT_API, ...apiConnections];
+      if (params.get("api")) connections.unshift({ id: "query-api", name: "Endpoint dari URL", url: params.get("api"), scanUrl: "" });
+      return connections.filter((api, index, list) => list.findIndex(item => item.id === api.id) === index);
+    }
+
+    function renderApiSelector() {
+      const select = document.getElementById("api-select");
+      const connections = getApiConnections();
+      select.replaceChildren();
+      connections.forEach(api => {
+        const option = document.createElement("option");
+        option.value = api.id;
+        option.textContent = api.name;
+        select.appendChild(option);
+      });
+      if (!connections.some(api => api.id === activeApiId)) activeApiId = connections[0].id;
+      select.value = activeApiId;
+    }
+
+    function activeApi() {
+      return getApiConnections().find(api => api.id === activeApiId) || DEFAULT_API;
+    }
+
+    function changeApi(id) {
+      activeApiId = id;
+      fetchScanResults();
+    }
+
+    function openApiModal() {
+      document.getElementById("api-modal").classList.add("open");
+      document.getElementById("env-url").focus();
+    }
+
+    function closeApiModal(event) {
+      if (event && event.target.id !== "api-modal") return;
+      document.getElementById("api-modal").classList.remove("open");
+      document.getElementById("api-form-error").style.display = "none";
+    }
+
+    function saveApi(event) {
+      event.preventDefault();
+      const name = document.getElementById("api-name").value.trim();
+      const url = document.getElementById("api-url").value.trim();
+      const scanUrl = document.getElementById("api-scan-url").value.trim();
+      const error = document.getElementById("api-form-error");
+      try { new URL(url, window.location.href); } catch (_) {
+        error.textContent = "URL API tidak valid.";
+        error.style.display = "block";
+        return;
+      }
+      if (scanUrl) {
+        try { new URL(scanUrl, window.location.href); } catch (_) {
+          error.textContent = "URL endpoint scan tidak valid.";
+          error.style.display = "block";
+          return;
+        }
+      }
+      const api = { id: `api-${Date.now()}`, name, url, scanUrl };
+      apiConnections.push(api);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(apiConnections));
+      activeApiId = api.id;
+      renderApiSelector();
+      closeApiModal();
+      document.getElementById("api-form").reset();
+      fetchScanResults();
+    }
 
     function potong(str) {
       return String(str || "").slice(0, 400);
@@ -819,7 +1025,14 @@
     async function fetchScanResults() {
       hideAlert();
       try {
-        const res = await fetch(API_URL);
+        const api = activeApi();
+        if (api.scanUrl) {
+          const scanRes = await fetch(api.scanUrl, { method: "POST" });
+          if (!scanRes.ok) {
+            throw new Error("Gagal menjalankan scan (Status: " + scanRes.status + ")");
+          }
+        }
+        const res = await fetch(api.url);
         if (!res.ok) {
           throw new Error("Gagal mengambil data dari server (Status: " + res.status + ")");
         }
@@ -828,6 +1041,9 @@
         const skor = Number(data.skor);
         if (!Number.isInteger(skor) || skor < 0 || skor > 100) {
           throw new Error("Format skor yang diterima dari API tidak valid.");
+        }
+        if (!Array.isArray(data.temuan)) {
+          throw new Error("Format temuan yang diterima dari API tidak valid.");
         }
 
         rawData = data;
@@ -850,6 +1066,7 @@
       }
     }
 
+    renderApiSelector();
     // Jalankan saat pertama dibuka
     fetchScanResults();
   </script>
